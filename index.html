@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SunInWindow - Sun Monitor</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/suncalc/1.9.0/suncalc.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.6)), 
+                  url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=80') center/cover no-repeat fixed;
+      color: #ffffff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      position: relative;
+    }
+
+    /* Кнопка настроек */
+    .settings-btn {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 30px;
+      cursor: pointer;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s ease;
+      z-index: 100;
+    }
+    .settings-btn:hover {
+      background: rgba(255, 255, 255, 0.3);
+      transform: translateY(-2px);
+    }
+
+    /* Всплывающее меню настроек */
+    .settings-modal {
+      display: none;
+      position: fixed;
+      top: 70px;
+      right: 20px;
+      background: rgba(20, 20, 28, 0.85);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 18px;
+      padding: 20px;
+      width: 280px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+      z-index: 101;
+    }
+    .settings-modal.active { display: block; }
+    .settings-modal h3 { font-size: 1.1rem; margin-bottom: 12px; color: #f0f0f5; }
+
+    /* Карточка приложения */
+    .card {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 24px;
+      padding: 30px;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 5px;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: rgba(255, 255, 255, 0.75);
+      margin-bottom: 20px;
+    }
+
+    /* Поля ввода */
+    .form-group {
+      text-align: left;
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0.8);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      font-weight: 600;
+    }
+    input, select {
+      width: 100%;
+      padding: 12px 14px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 12px;
+      color: #fff;
+      font-size: 0.95rem;
+      outline: none;
+      transition: 0.3s;
+    }
+    input:focus, select:focus {
+      border-color: #ff9d00;
+      background: rgba(0, 0, 0, 0.5);
+      box-shadow: 0 0 10px rgba(255, 157, 0, 0.3);
+    }
+    select option {
+      background: #1e1e24;
+      color: #fff;
+    }
+
+    .row { display: flex; gap: 12px; }
+    .row .form-group { flex: 1; }
+
+    /* Кнопка */
+    .calc-btn {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #ff8c00, #e65c00);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 1rem;
+      margin-top: 10px;
+      box-shadow: 0 6px 20px rgba(230, 92, 0, 0.4);
+      transition: all 0.3s;
+    }
+    .calc-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(230, 92, 0, 0.6);
+    }
+
+    /* Часы и плашка статуса */
+    .time {
+      font-size: 2.5rem;
+      font-weight: 800;
+      margin: 20px 0 10px 0;
+      letter-spacing: 1px;
+      text-shadow: 0 3px 15px rgba(0,0,0,0.4);
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 12px 24px;
+      border-radius: 50px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      margin: 10px 0 15px 0;
+      transition: all 0.4s ease;
+    }
+    .open {
+      background: rgba(46, 204, 113, 0.25);
+      color: #2ecc71;
+      border: 2px solid #2ecc71;
+      box-shadow: 0 0 20px rgba(46, 204, 113, 0.4);
+    }
+    .close {
+      background: rgba(231, 76, 60, 0.25);
+      color: #e74c3c;
+      border: 2px solid #e74c3c;
+      box-shadow: 0 0 20px rgba(231, 76, 60, 0.4);
+    }
+    .night {
+      background: rgba(52, 152, 219, 0.25);
+      color: #3498db;
+      border: 2px solid #3498db;
+      box-shadow: 0 0 20px rgba(52, 152, 219, 0.4);
+    }
+    .idle {
+      background: rgba(255, 255, 255, 0.1);
+      color: rgba(255, 255, 255, 0.6);
+      border: 1px dashed rgba(255, 255, 255, 0.4);
+    }
+
+    .recommendation {
+      font-size: 0.95rem;
+      color: rgba(255, 255, 255, 0.9);
+      min-height: 24px;
+      margin-bottom: 15px;
+    }
+
+    /* Блок с деталями */
+    .info-box {
+      text-align: left;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 16px;
+      border-radius: 16px;
+      font-size: 0.88rem;
+      line-height: 1.7;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .info-box span { font-weight: 600; color: #fff; }
+
+    body.rtl { direction: rtl; text-align: right; }
+    body.rtl .form-group, body.rtl .info-box { text-align: right; }
+    body.rtl .settings-btn { right: auto; left: 20px; }
+    body.rtl .settings-modal { right: auto; left: 20px; }
+  </style>
+</head>
+<body>
+
+  <!-- Кнопка вызова настроек -->
+  <button class="settings-btn" onclick="toggleSettings()">
+    ⚙️ <span id="txt-settings">Настройки</span>
+  </button>
+
+  <!-- Меню переключения языков -->
+  <div class="settings-modal" id="settingsModal">
+    <h3 id="txt-lang-title">Выбор языка</h3>
+    <div class="form-group">
+      <select id="langSelect" onchange="changeLanguage(this.value)">
+        <option value="ru">🇷🇺 Русский</option>
+        <option value="en">🇬🇧 English</option>
+        <option value="zh">🇨🇳 中文</option>
+        <option value="es">🇪🇸 Español</option>
+        <option value="hi">🇮🇳 हिन्दी</option>
+        <option value="ar">🇸🇦 العربية</option>
+        <option value="bn">🇧🇩 বাংলা</option>
+        <option value="pt">🇵🇹 Português</option>
+        <option value="ja">🇯🇵 日本語</option>
+        <option value="de">🇩🇪 Deutsch</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Главная карточка -->
+  <div class="card">
+    <h1 id="txt-title">☀️ Солнце в окне</h1>
+    <div class="subtitle" id="txt-subtitle">Заполните параметры жилья:</div>
+
+    <div class="form-group">
+      <label id="lbl-address">Адрес</label>
+      <input type="text" id="address" value="" placeholder="...">
+    </div>
+
+    <div class="row">
+      <div class="form-group">
+        <label id="lbl-floor">Этаж</label>
+        <input type="number" id="floor" value="" placeholder="1" min="1" max="100">
+      </div>
+
+      <div class="form-group">
+        <label id="lbl-facing">Окно выходит на</label>
+        <select id="facing">
+          <option value="" disabled selected hidden id="opt-default">---</option>
+          <option value="90" id="opt-e">Восток (90°)</option>
+          <option value="45" id="opt-ne">Северо-Восток (45°)</option>
+          <option value="135" id="opt-se">Юго-Восток (135°)</option>
+          <option value="180" id="opt-s">Юг (180°)</option>
+          <option value="225" id="opt-sw">Юго-Запад (225°)</option>
+          <option value="270" id="opt-w">Запад (270°)</option>
+          <option value="315" id="opt-nw">Северо-Запад (315°)</option>
+          <option value="0" id="opt-n">Север (0°)</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="calc-btn" onclick="calculateLocation()" id="btn-calc">Рассчитать</button>
+
+    <div class="time" id="clock">00:00:00</div>
+
+    <div id="status" class="status-badge idle">---</div>
+    <div id="recommendation" class="recommendation"></div>
+
+    <div class="info-box">
+      <div>📍 <b id="lbl-coords">Координаты:</b> <span id="coords-display">-</span></div>
+      <div>☀️ <b id="lbl-sunpos">Солнце:</b> <span id="sun-pos">-</span></div>
+      <div>🌅 <b id="lbl-sunrise">Восход:</b> <span id="sunrise">-</span></div>
+      <div>🌇 <b id="lbl-sunset">Закат:</b> <span id="sunset">-</span></div>
+    </div>
+  </div>
+
+  <script>
+    // Словарь перевода на 10 языков
+    const i18n = {
+      ru: {
+        settings: "Настройки", langTitle: "Выбор языка", title: "☀️ Солнце в окне",
+        subtitle: "Заполните параметры жилья:", address: "Адрес", floor: "Этаж",
+        facing: "Окно выходит на", calc: "Рассчитать", coords: "Координаты:",
+        sunpos: "Солнце:", sunrise: "Восход:", sunset: "Закат:",
+        placeholderAddr: "Город, улица, дом...", fillForm: "Заполните форму выше",
+        searching: "Поиск...", errAddr: "Адрес не найден", errReq: "Ошибка запроса",
+        nightTitle: "🌙 НОЧЬ / СОЛНЦА НЕТ", nightRec: "Окно можно открыть, солнце за горизонтом.",
+        sunTitle: "☀️ СОЛНЦЕ В ОКНЕ!", sunRec: "Закройте окно и шторы, чтобы комната не нагревалась.",
+        openTitle: "🌿 ОКНО МОЖНО ОТКРЫВАТЬ", openRec: "Прямые солнечные лучи не падают в окно.",
+        optDefault: "Выберите направление",
+        directions: { e: "Восток (90°)", ne: "Северо-Восток (45°)", se: "Юго-Восток (135°)", s: "Юг (180°)", sw: "Юго-Запад (225°)", w: "Запад (270°)", nw: "Северо-Запад (315°)", n: "Север (0°)" }
+      },
+      en: {
+        settings: "Settings", langTitle: "Select Language", title: "☀️ Sun in Window",
+        subtitle: "Enter property parameters:", address: "Address", floor: "Floor",
+        facing: "Window Facing", calc: "Calculate", coords: "Coordinates:",
+        sunpos: "Sun Position:", sunrise: "Sunrise:", sunset: "Sunset:",
+        placeholderAddr: "City, street, building...", fillForm: "Fill out the form above",
+        searching: "Searching...", errAddr: "Address not found", errReq: "Request error",
+        nightTitle: "🌙 NIGHT / NO SUN", nightRec: "Window can be opened, sun is below horizon.",
+        sunTitle: "☀️ SUN IN WINDOW!", sunRec: "Close window and blinds to keep the room cool.",
+        openTitle: "🌿 CAN OPEN WINDOW", openRec: "No direct sunlight facing this window.",
+        optDefault: "Select direction",
+        directions: { e: "East (90°)", ne: "North-East (45°)", se: "South-East (135°)", s: "South (180°)", sw: "South-West (225°)", w: "West (270°)", nw: "North-West (315°)", n: "North (0°)" }
+      },
+      zh: {
+        settings: "设置", langTitle: "选择语言", title: "☀️ 窗前阳光",
+        subtitle: "请输入房屋参数：", address: "地址", floor: "楼层",
+        facing: "窗户朝向", calc: "计算", coords: "坐标：",
+        sunpos: "太阳位置：", sunrise: "日出：", sunset: "日落：",
+        placeholderAddr: "城市、街道、门牌号...", fillForm: "请填写上方表格",
+        searching: "搜索中...", errAddr: "未找到地址", errReq: "请求错误",
+        nightTitle: "🌙 夜间 / 无阳光", nightRec: "可以开窗，太阳已落山。",
+        sunTitle: "☀️ 阳光直射！", sunRec: "请关窗并拉上窗帘以防室内过热。",
+        openTitle: "🌿 可以开窗", openRec: "没有阳光直射该窗户。",
+        optDefault: "选择朝向",
+        directions: { e: "东方 (90°)", ne: "东北 (45°)", se: "东南 (135°)", s: "南方 (180°)", sw: "西南 (225°)", w: "西方 (270°)", nw: "西北 (315°)", n: "北方 (0°)" }
+      },
+      es: {
+        settings: "Ajustes", langTitle: "Seleccionar idioma", title: "☀️ Sol en la Ventana",
+        subtitle: "Introduce los datos de tu vivienda:", address: "Dirección", floor: "Piso",
+        facing: "Orientación", calc: "Calcular", coords: "Coordenadas:",
+        sunpos: "Posición del Sol:", sunrise: "Amanecer:", sunset: "Atardecer:",
+        placeholderAddr: "Ciudad, calle, número...", fillForm: "Rellena el formulario arriba",
+        searching: "Buscando...", errAddr: "Dirección no encontrada", errReq: "Error de consulta",
+        nightTitle: "🌙 NOCHE / SIN SOL", nightRec: "Puedes abrir la ventana, el sol está oculto.",
+        sunTitle: "☀️ ¡SOL EN LA VENTANA!", sunRec: "Cierra la ventana y persianas para evitar el calor.",
+        openTitle: "🌿 PUEDES ABRIR LA VENTANA", openRec: "El sol no da directamente en esta ventana.",
+        optDefault: "Elige orientación",
+        directions: { e: "Este (90°)", ne: "Noreste (45°)", se: "Sureste (135°)", s: "Sur (180°)", sw: "Suroeste (225°)", w: "Oeste (270°)", nw: "Noroeste (315°)", n: "Norte (0°)" }
+      },
+      hi: {
+        settings: "सेटिंग्स", langTitle: "भाषा चुनें", title: "☀️ खिड़की में धूप",
+        subtitle: "अपने घर के विवरण दर्ज करें:", address: "पता", floor: "मंजिल",
+        facing: "खिड़की की दिशा", calc: "गणना करें", coords: "निर्देशांक:",
+        sunpos: "सूर्य की स्थिति:", sunrise: "सूर्योदय:", sunset: "सूर्यास्त:",
+        placeholderAddr: "शहर, सड़क, मकान संख्या...", fillForm: "ऊपर दिया गया फ़ॉर्म भरें",
+        searching: "खोज रहे हैं...", errAddr: "पता नहीं मिला", errReq: "अनुरोध में त्रुटि",
+        nightTitle: "🌙 रात / कोई धूप नहीं", nightRec: "खिड़की खोली जा सकती है, सूरज नीचे है।",
+        sunTitle: "☀️ खिड़की पर सीधी धूप!", sunRec: "कमरे को ठंडा रखने के लिए खिड़की बंद करें।",
+        openTitle: "🌿 खिड़की खोल सकते हैं", openRec: "खिड़की पर सीधी धूप नहीं आ रही है।",
+        optDefault: "दिशा चुनें",
+        directions: { e: "पूर्व (90°)", ne: "उत्तर-पूर्व (45°)", se: "दक्षिण-पूर्व (135°)", s: "दक्षिण (180°)", sw: "दक्षिण-पश्चिम (225°)", w: "पश्चिम (270°)", nw: "उत्तर-पश्चिम (315°)", n: "उत्तर (0°)" }
+      },
+      ar: {
+        settings: "الإعدادات", langTitle: "اختر اللغة", title: "☀️ الشمس في النافذة",
+        subtitle: "أدخل تفاصيل مكان إقامتك:", address: "العنوان", floor: "الطابق",
+        facing: "اتجاة النافذة", calc: "حساب", coords: "الإحداثيات:",
+        sunpos: "موقع الشمس:", sunrise: "الشروق:", sunset: "الغروب:",
+        placeholderAddr: "المدينة، الشارع، الرقم...", fillForm: "يرجى ملء النموذج أعلاه",
+        searching: "جاري البحث...", errAddr: "لم يتم العثور على العنوان", errReq: "خطأ في الطلب",
+        nightTitle: "🌙 ليل / لا توجد شمس", nightRec: "يمكنك فتح النافذة، الشمس تحت الأفق.",
+        sunTitle: "☀️ الشمس ساطعة في النافذة!", sunRec: "أغلق النافذة والستائر للحفاظ على برودة الغرفة.",
+        openTitle: "🌿 يمكنك فتح النافذة", openRec: "لا تسقط أشعة الشمس المباشرة على النافذة.",
+        optDefault: "اختر الاتجاه",
+        directions: { e: "شرق (90°)", ne: "شمال شرق (45°)", se: "جنوب شرق (135°)", s: "جنوب (180°)", sw: "جنوب غرب (225°)", w: "غرب (270°)", nw: "شمال غرب (315°)", n: "شمال (0°)" }
+      },
+      bn: {
+        settings: "সেটিংস", langTitle: "ভাষা নির্বাচন করুন", title: "☀️ জানালায় রোদ",
+        subtitle: "আপনার বাড়ির বিবরণ দিন:", address: "ঠিকানা", floor: "তলা",
+        facing: "জানালার দিক", calc: "হিসাব করুন", coords: "স্থানাঙ্ক:",
+        sunpos: "সূর্যের অবস্থান:", sunrise: "সূর্যোদয়:", sunset: "সূর্যাস্ত:",
+        placeholderAddr: "শহর, রাস্তা, বাসা নম্বর...", fillForm: "উপরের ফর্মটি পূরণ করুন",
+        searching: "খোঁজা হচ্ছে...", errAddr: "ঠিকানা পাওয়া যায়নি", errReq: "ত্রুটি হয়েছে",
+        nightTitle: "🌙 রাত / রোদ নেই", nightRec: "জানালা খোলা যাবে, সূর্য ডোবা।",
+        sunTitle: "☀️ জানালায় কড়া রোদ!", sunRec: "ঘর ঠান্ডা রাখতে জানালা ও পর্দা বন্ধ করুন।",
+        openTitle: "🌿 জানালা খোলা যাবে", openRec: "জানালায় সরাসরি রোদ পড়ছে না।",
+        optDefault: "দিক নির্বাচন করুন",
+        directions: { e: "পূর্ব (90°)", ne: "উত্তর-পূর্ব (45°)", se: "দক্ষিণ-পূর্ব (135°)", s: "দক্ষিণ (180°)", sw: "দক্ষিণ-পশ্চিম (225°)", w: "পশ্চিম (270°)", nw: "উত্তর-পশ্চিম (315°)", n: "উত্তর (0°)" }
+      },
+      pt: {
+        settings: "Configurações", langTitle: "Selecionar idioma", title: "☀️ Sol na Janela",
+        subtitle: "Insira os dados do imóvel:", address: "Endereço", floor: "Andar",
+        facing: "Orientação da Janela", calc: "Calcular", coords: "Coordenadas:",
+        sunpos: "Posição do Sol:", sunrise: "Nascer do Sol:", sunset: "Pôr do Sol:",
+        placeholderAddr: "Cidade, rua, número...", fillForm: "Preencha o formulário acima",
+        searching: "Buscando...", errAddr: "Endereço não encontrado", errReq: "Erro de solicitação",
+        nightTitle: "🌙 NOITE / SEM SOL", nightRec: "Pode abrir a janela, o sol já se pôs.",
+        sunTitle: "☀️ SOL NA JANELA!", sunRec: "Feche a janela e cortinas para não aquecer o quarto.",
+        openTitle: "🌿 PODE ABRIR A JANELA", openRec: "Não há luz solar direta nesta janela.",
+        optDefault: "Selecione a direção",
+        directions: { e: "Leste (90°)", ne: "Nordeste (45°)", se: "Sudeste (135°)", s: "Sul (180°)", sw: "Sudoeste (225°)", w: "Oeste (270°)", nw: "Noroeste (315°)", n: "Norte (0°)" }
+      },
+      ja: {
+        settings: "設定", langTitle: "言語の選択", title: "☀️ 窓の直射日光",
+        subtitle: "住居の情報を入力してください：", address: "住所", floor: "階数",
+        facing: "窓の方角", calc: "計算する", coords: "座標：",
+        sunpos: "太陽の位置：", sunrise: "日の出：", sunset: "日の入り：",
+        placeholderAddr: "市区町村、 street、番地...", fillForm: "上のフォームに入力してください",
+        searching: "検索中...", errAddr: "住所が見つかりません", errReq: "リクエストエラー",
+        nightTitle: "🌙 夜間 / 日光なし", nightRec: "日没後です。窓を開けて大丈夫です。",
+        sunTitle: "☀️ 窓に直射日光！", sunRec: "室温上昇を防ぐため、窓とカーテンを閉めてください。",
+        openTitle: "🌿 窓を開けられます", openRec: "この窓に直射日光は当たっていません。",
+        optDefault: "方角を選択",
+        directions: { e: "東 (90°)", ne: "北東 (45°)", se: "南東 (135°)", s: "南 (180°)", sw: "南西 (225°)", w: "西 (270°)", nw: "北西 (315°)", n: "北 (0°)" }
+      },
+      de: {
+        settings: "Einstellungen", langTitle: "Sprache wählen", title: "☀️ Sonne im Fenster",
+        subtitle: "Geben Sie Ihre Wohnungsdaten ein:", address: "Adresse", floor: "Etage",
+        facing: "Fensterausrichtung", calc: "Berechnen", coords: "Koordinaten:",
+        sunpos: "Sonnenstand:", sunrise: "Sonnenaufgang:", sunset: "Sonnenuntergang:",
+        placeholderAddr: "Stadt, Straße, Hausnummer...", fillForm: "Bitte obiges Formular ausfüllen",
+        searching: "Suche...", errAddr: "Adresse nicht gefunden", errReq: "Anfragefehler",
+        nightTitle: "🌙 NACHT / KEINE SONNE", nightRec: "Fenster kann geöffnet werden, Sonne ist untergegangen.",
+        sunTitle: "☀️ SONNE IM FENSTER!", sunRec: "Fenster und Rollos schließen, um Hitze zu vermeiden.",
+        openTitle: "🌿 FENSTER ÖFFNEN MÖGLICH", openRec: "Keine direkte Sonneneinstrahlung auf dieses Fenster.",
+        optDefault: "Richtung wählen",
+        directions: { e: "Osten (90°)", ne: "Nordosten (45°)", se: "Südosten (135°)", s: "Süden (180°)", sw: "Südwesten (225°)", w: "Westen (270°)", nw: "Nordwesten (315°)", n: "Norden (0°)" }
+      }
+    };
+
+    let curLang = "ru";
+    let currentLat = null;
+    let currentLng = null;
+
+    function toggleSettings() {
+      document.getElementById('settingsModal').classList.toggle('active');
+    }
+
+    function changeLanguage(lang) {
+      curLang = lang;
+      const dict = i18n[lang];
+
+      document.body.classList.toggle('rtl', lang === 'ar');
+
+      document.getElementById('txt-settings').innerText = dict.settings;
+      document.getElementById('txt-lang-title').innerText = dict.langTitle;
+      document.getElementById('txt-title').innerText = dict.title;
+      document.getElementById('txt-subtitle').innerText = dict.subtitle;
+      document.getElementById('lbl-address').innerText = dict.address;
+      document.getElementById('lbl-floor').innerText = dict.floor;
+      document.getElementById('lbl-facing').innerText = dict.facing;
+      document.getElementById('btn-calc').innerText = dict.calc;
+      document.getElementById('lbl-coords').innerText = dict.coords;
+      document.getElementById('lbl-sunpos').innerText = dict.sunpos;
+      document.getElementById('lbl-sunrise').innerText = dict.sunrise;
+      document.getElementById('lbl-sunset').innerText = dict.sunset;
+      document.getElementById('address').placeholder = dict.placeholderAddr;
+
+      document.getElementById('opt-default').innerText = dict.optDefault;
+      document.getElementById('opt-e').innerText = dict.directions.e;
+      document.getElementById('opt-ne').innerText = dict.directions.ne;
+      document.getElementById('opt-se').innerText = dict.directions.se;
+      document.getElementById('opt-s').innerText = dict.directions.s;
+      document.getElementById('opt-sw').innerText = dict.directions.sw;
+      document.getElementById('opt-w').innerText = dict.directions.w;
+      document.getElementById('opt-nw').innerText = dict.directions.nw;
+      document.getElementById('opt-n').innerText = dict.directions.n;
+
+      if (currentLat !== null) {
+        updateSunStatus();
+      } else {
+        const statusEl = document.getElementById('status');
+        statusEl.innerText = dict.fillForm;
+      }
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').innerText = now.toLocaleTimeString();
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    async function calculateLocation() {
+      const address = document.getElementById('address').value.trim();
+      const floor = document.getElementById('floor').value;
+      const facing = document.getElementById('facing').value;
+      const dict = i18n[curLang];
+
+      if (!address || !floor || !facing) {
+        alert(dict.fillForm);
+        return;
+      }
+
+      const statusEl = document.getElementById('status');
+      statusEl.className = 'status-badge idle';
+      statusEl.innerText = dict.searching;
+
+      try {
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}`);
+        const data = await response.json();
+
+        if (data && data.length > 0) {
+          currentLat = parseFloat(data[0].lat);
+          currentLng = parseFloat(data[0].lon);
+          document.getElementById('coords-display').innerText = `${currentLat.toFixed(4)}, ${currentLng.toFixed(4)}`;
+          updateSunStatus();
+        } else {
+          alert(dict.errAddr);
+          statusEl.innerText = dict.errAddr;
+        }
+      } catch (err) {
+        alert(dict.errReq);
+        statusEl.innerText = dict.errReq;
+      }
+    }
+
+    function updateSunStatus() {
+      if (currentLat === null || currentLng === null) return;
+
+      const dict = i18n[curLang];
+      const now = new Date();
+      const floor = parseInt(document.getElementById('floor').value) || 1;
+      const windowFacing = parseFloat(document.getElementById('facing').value);
+
+      const minAltitudeThreshold = Math.max(0, 2 - (floor * 0.2)); 
+
+      const sunPos = SunCalc.getPosition(now, currentLat, currentLng);
+      const times = SunCalc.getTimes(now, currentLat, currentLng);
+
+      const altitudeDeg = sunPos.altitude * (180 / Math.PI);
+      let azimuthDeg = (sunPos.azimuth * (180 / Math.PI) + 180) % 360;
+
+      document.getElementById('sun-pos').innerText = `${altitudeDeg.toFixed(1)}°, Az ${azimuthDeg.toFixed(1)}°`;
+      document.getElementById('sunrise').innerText = times.sunrise.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+      document.getElementById('sunset').innerText = times.sunset.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+      let minAzimuth = (windowFacing - 70 + 360) % 360;
+      let maxAzimuth = (windowFacing + 70 + 360) % 360;
+
+      let isSunInWindow = (minAzimuth < maxAzimuth) 
+        ? (azimuthDeg >= minAzimuth && azimuthDeg <= maxAzimuth)
+        : (azimuthDeg >= minAzimuth || azimuthDeg <= maxAzimuth);
+
+      const statusEl = document.getElementById('status');
+      const recEl = document.getElementById('recommendation');
+
+      if (altitudeDeg <= minAltitudeThreshold) {
+        statusEl.className = 'status-badge night';
+        statusEl.innerText = dict.nightTitle;
+        recEl.innerText = dict.nightRec;
+      } else if (isSunInWindow) {
+        statusEl.className = 'status-badge close';
+        statusEl.innerText = dict.sunTitle;
+        recEl.innerText = dict.sunRec;
+      } else {
+        statusEl.className = 'status-badge open';
+        statusEl.innerText = dict.openTitle;
+        recEl.innerText = dict.openRec;
+      }
+    }
+
+    // Первоначальная установка языка
+    changeLanguage('ru');
+  </script>
+</body>
+</html>
